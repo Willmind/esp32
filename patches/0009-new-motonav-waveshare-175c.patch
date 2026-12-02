@@ -1,0 +1,68 @@
+--- a/firmware/boards/175/MotoNav/pin_config.h
++++ b/firmware/boards/175/MotoNav/pin_config.h
+@@ -8,7 +8,11 @@
+ #define LCD_SDIO3 7
+ #define LCD_SCLK 38
+ #define LCD_CS 12
++#if defined(MOTO_NAV_WAVESHARE_175C)
++#define LCD_RESET 1
++#else
+ #define LCD_RESET 39
++#endif
+ #define LCD_WIDTH 466
+ #define LCD_HEIGHT 466
+ 
+@@ -16,7 +20,11 @@
+ #define IIC_SDA 15
+ #define IIC_SCL 14
+ #define TP_INT 11
++#if defined(MOTO_NAV_WAVESHARE_175C)
++#define TP_RESET 2
++#else
+ #define TP_RESET 40
++#endif
+ 
+ // ES8311
+ #define I2S_MCK_IO 16
+@@ -33,8 +41,11 @@
+ #define DIPIN                8
+ #define PA                  46
+ 
++// The 1.75C uses GPIO1/2 for display and touch reset and has no SD slot.
++#if !defined(MOTO_NAV_WAVESHARE_175C)
+ // SD
+ const int SDMMC_CLK = 2;
+ const int SDMMC_CMD = 1;
+ const int SDMMC_DATA = 3;
+-const int SDMMC_CS = 41;
+\ No newline at end of file
++const int SDMMC_CS = 41;
++#endif
+--- a/firmware/boards/175/MotoNav/src/pages/IncomingCall.h
++++ b/firmware/boards/175/MotoNav/src/pages/IncomingCall.h
+@@ -26,7 +26,10 @@
+   touch.setPins(TP_RESET, TP_INT);
+   touchOK = touch.begin(Wire, 0x5A, IIC_SDA, IIC_SCL);
+   Serial.println(touchOK ? "touch ok" : "touch not found");
+-  if (touchOK) attachInterrupt(TP_INT, onTouchIrq, FALLING);   // v5.3
++  if (touchOK) {
++    pinMode(TP_INT, INPUT_PULLUP);
++    attachInterrupt(TP_INT, onTouchIrq, FALLING);
++  }
+ }
+ 
+ bool touchDown = false;
+@@ -51,6 +54,13 @@
+   if (callAnswerSent && now - callAnswerAt > 4000) callAnswerSent = false;   // 4 秒还在响：允许再按一次
+   int16_t x[5] = {0}, y[5] = {0};
+   uint8_t n = touch.getPoint(x, y, 1);
++#if defined(MOTO_NAV_WAVESHARE_175C)
++  static bool firstTouchLogged = false;
++  if (n > 0 && !firstTouchLogged) {
++    firstTouchLogged = true;
++    Serial.println("CST9217 touch event received");
++  }
++#endif
+   if (!controlTouchGate(n > 0, now)) return;
+   if (n > 0) {
+     if (!touchDown) {

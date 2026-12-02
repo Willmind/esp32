@@ -1,0 +1,3 @@
+.local/
+.venv/
+.DS_Store
